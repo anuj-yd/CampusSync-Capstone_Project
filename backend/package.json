@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=20.9.0" },
   "description": "CampusSync ERP Modular Monolith Backend",
   "main": "src/server.js",
   "scripts": {
@@ -10,19 +11,22 @@
     "start": "node src/server.js",
     "test": "node --test tests/*.test.js",
     "prisma:validate": "prisma validate",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "seed:core": "node scripts/seed-core-dev.js",
+    "assign:staff-role": "node scripts/assign-staff-role.js"
   },
   "prisma": {
     "schema": "prisma/schema"
   },
   "dependencies": {
-    "@clerk/express": "1.3.43",
+    "@clerk/express": "2.1.100",
     "@prisma/client": "6.1.0",
     "cors": "2.8.5",
     "dotenv": "16.4.7",
     "express": "4.21.2",
     "helmet": "8.0.0",
     "morgan": "1.10.0",
+    "multer": "2.5.0",
     "razorpay": "2.9.5",
     "zod": "3.24.1"
   },
