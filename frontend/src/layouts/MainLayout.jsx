@@ -1,16 +1,23 @@
-import { Outlet } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 
 export function MainLayout() {
   return (
-    <div>
-      <header>
-        <strong>CampusSync ERP</strong>
+    <div className="erp-shell">
+      <header className="erp-header">
+        <span className="erp-brand">CampusSync ERP</span>
+        <div className="erp-header-meta">
+          <span>Admissions &amp; Core</span>
+        </div>
       </header>
-      <div style={{ display: 'flex' }}>
-        <aside style={{ width: 220 }}>
-          <nav>Sidebar Placeholder</nav>
+      <div className="erp-body">
+        <aside className="erp-sidebar">
+          <nav className="erp-nav" aria-label="Primary Navigation">
+            <NavLink to="/portal">Portal</NavLink>
+            <NavLink to="/admissions" end>Student Admissions</NavLink>
+            <NavLink to="/admissions/officer">Officer Review</NavLink>
+          </nav>
         </aside>
-        <main style={{ flex: 1, padding: 16 }}>
+        <main className="erp-main">
           <Outlet />
         </main>
       </div>
