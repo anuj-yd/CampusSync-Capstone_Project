@@ -1,2 +1,9 @@
-export { coreRouter } from './routes/core.routes.js';
-export { coreService } from './services/core.service.js';
+export { authenticateLocalIdentity, coreRouter, createCoreRouter } from './routes/core.routes.js';
+export {
+  coreService,
+  createAdmissionYearPolicy,
+  createCoreService,
+  formatStudentNo,
+  seedCoreCatalog,
+  studentSequenceKey,
+} from './services/core.service.js';
