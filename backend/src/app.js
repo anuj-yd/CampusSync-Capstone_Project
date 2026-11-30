@@ -7,7 +7,7 @@ import { correlationIdMiddleware } from './common/middleware/correlationId.js';
 import { notFoundHandler } from './common/middleware/notFoundHandler.js';
 import { errorHandler } from './common/middleware/errorHandler.js';
 import { sendSuccess, sendError } from './common/responses/apiResponse.js';
-import { checkDatabaseHealth } from './infrastructure/database/prisma.js';
+import { databaseReady } from './infrastructure/database/readiness.js';
 import { coreRouter } from './modules/core/index.js';
 import { admissionsRouter } from './modules/admissions/index.js';
 import { portalRouter } from './modules/portal/index.js';
@@ -16,14 +16,20 @@ import { hostelRouter } from './modules/hostel/index.js';
 import { libraryRouter } from './modules/library/index.js';
 import { examsRouter } from './modules/exams/index.js';
 
-export function createApp() {
+export function createApp({ checkReadiness = databaseReady, logStream, identityRouter = coreRouter } = {}) {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: env.frontendUrl, credentials: true }));
+  app.use(cors({ origin: env.frontendUrl, credentials: true, exposedHeaders: ['ETag'] }));
   app.use(correlationIdMiddleware);
   if (env.nodeEnv !== 'test') {
-    app.use(morgan('dev'));
+    app.use(morgan((tokens, req, res) => {
+      const route = typeof req.route?.path === 'string' ? req.route.path : '[unmatched]';
+      return [
+        tokens.method(req, res), route, tokens.status(req, res),
+        `${tokens['response-time'](req, res)} ms`,
+      ].join(' ');
+    }, { stream: logStream }));
   }
 
   // Raw-body webhook route MUST be registered before express.json()
@@ -45,16 +51,14 @@ export function createApp() {
   });
 
   app.get('/api/health/db', async (_req, res) => {
-    try {
-      await checkDatabaseHealth();
+    if (await checkReadiness()) {
       return sendSuccess(res, { status: 'ok', database: 'connected' }, 'Database healthy');
-    } catch {
-      return sendError(res, 'Database connection failed', 'DB_UNAVAILABLE', 503);
     }
+    return sendError(res, 'Database connection failed', 'DB_UNAVAILABLE', 503);
   });
 
   // Approved module routes
-  app.use('/api/core', coreRouter);
+  app.use('/api/core', identityRouter);
   app.use('/api/admissions', admissionsRouter);
   app.use('/api/portal', portalRouter);
   app.use('/api/fees', feesRouter);
