@@ -1,0 +1,2 @@
+// Hostel feature placeholder
+export {};

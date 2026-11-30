@@ -1,0 +1,2 @@
+// Portal feature placeholder
+export {};

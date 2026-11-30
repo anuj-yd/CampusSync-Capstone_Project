@@ -1,0 +1,2 @@
+// Admissions feature placeholder
+export {};
