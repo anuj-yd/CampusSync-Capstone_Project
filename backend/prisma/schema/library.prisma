@@ -1,0 +1,151 @@
+// Library Module Schema (Owner: Library Developer)
+// TODO (DB Lead): Wire cross-file relations to Student, User.
+// TODO (DB Lead): Add raw SQL partial unique indexes for open loan per copy and active reservation per student/title.
+
+enum CopyStatus {
+  AVAILABLE
+  ISSUED
+  RESERVED
+  DAMAGED
+  LOST
+  WITHDRAWN
+}
+
+enum CopyCondition {
+  GOOD
+  DAMAGED
+}
+
+enum IssueStatus {
+  ISSUED
+  RETURNED
+  LOST
+}
+
+enum ReservationStatus {
+  ACTIVE
+  READY
+  FULFILLED
+  CANCELLED
+  EXPIRED
+}
+
+model BookCategory {
+  id     Int     @id @default(autoincrement())
+  code   String  @unique
+  name   String
+  active Boolean @default(true)
+
+  books Book[]
+
+  @@map("book_categories")
+}
+
+model Book {
+  id              Int      @id @default(autoincrement())
+  isbn            String?  @unique
+  title           String
+  author          String
+  publisher       String?
+  edition         String?
+  publicationYear Int?     @map("publication_year")
+  categoryId      Int      @map("category_id")
+  language        String   @default("English")
+  price           Decimal  @db.Decimal(12, 2)
+  referenceOnly   Boolean  @default(false) @map("reference_only")
+  description     String?
+  coverPath       String?  @map("cover_path")
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  category     BookCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  copies       BookCopy[]
+  reservations Reservation[]
+
+  @@index([title])
+  @@index([author])
+  @@index([categoryId])
+  @@map("books")
+}
+
+model BookCopy {
+  id            Int           @id @default(autoincrement())
+  bookId        Int           @map("book_id")
+  accessionNo   String        @unique @map("accession_no")
+  shelfLocation String        @map("shelf_location")
+  status        CopyStatus    @default(AVAILABLE)
+  condition     CopyCondition @default(GOOD)
+  price         Decimal?      @db.Decimal(12, 2)
+  acquiredOn    DateTime?     @map("acquired_on") @db.Date
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  book         Book                 @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  transactions LibraryTransaction[]
+
+  @@index([bookId, status])
+  @@map("book_copies")
+}
+
+model LibraryTransaction {
+  id                  Int            @id @default(autoincrement())
+  copyId              Int            @map("copy_id")
+  studentId           Int            @map("student_id")
+  issuedBy            Int            @map("issued_by")
+  issuedAt            DateTime       @default(now()) @map("issued_at")
+  dueDate             DateTime       @map("due_date") @db.Date
+  renewalsCount       Int            @default(0) @map("renewals_count")
+  status              IssueStatus    @default(ISSUED)
+  returnedAt          DateTime?      @map("returned_at")
+  receivedBy          Int?           @map("received_by")
+  returnCondition     CopyCondition? @map("return_condition")
+  daysLate            Int?           @map("days_late")
+  fineLate            Decimal        @default(0) @map("fine_late") @db.Decimal(12, 2)
+  fineDamage          Decimal        @default(0) @map("fine_damage") @db.Decimal(12, 2)
+  fineLost            Decimal        @default(0) @map("fine_lost") @db.Decimal(12, 2)
+  fineTotal           Decimal        @default(0) @map("fine_total") @db.Decimal(12, 2)
+  fineReason          String?        @map("fine_reason")
+  fineRate            Decimal?       @map("fine_rate") @db.Decimal(12, 2)
+  replacementValue    Decimal?       @map("replacement_value") @db.Decimal(12, 2)
+  policyVersion       Int?           @map("policy_version")
+  remark              String?
+  dueSoonSentAt       DateTime?      @map("due_soon_sent_at")
+  lastOverdueNoticeAt DateTime?      @map("last_overdue_notice_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+
+  copy BookCopy @relation(fields: [copyId], references: [id], onDelete: Restrict)
+
+  @@index([studentId, status])
+  @@index([status, dueDate])
+  @@index([copyId])
+  @@map("library_transactions")
+}
+
+model Reservation {
+  id        Int               @id @default(autoincrement())
+  bookId    Int               @map("book_id")
+  studentId Int               @map("student_id")
+  status    ReservationStatus @default(ACTIVE)
+  copyId    Int?              @map("copy_id")
+  readyAt   DateTime?         @map("ready_at")
+  expiresAt DateTime?         @map("expires_at")
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  book Book @relation(fields: [bookId], references: [id], onDelete: Restrict)
+
+  @@index([bookId, status, createdAt])
+  @@map("reservations")
+}
+
+model LibrarySetting {
+  key         String   @id
+  value       String
+  description String
+  updatedBy   Int?     @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("library_settings")
+}

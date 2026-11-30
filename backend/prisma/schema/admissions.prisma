@@ -1,0 +1,96 @@
+// Admissions Module Schema (Owner: Admissions Developer)
+// TODO (DB Lead): Wire cross-file relations to User, Course, AcademicYear, Student in core.prisma.
+
+enum AdmissionStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+  ENROLLED
+  WITHDRAWN
+}
+
+enum DocType {
+  PHOTO
+  ID_PROOF
+  LAST_MARKSHEET
+  CATEGORY_CERT
+  TRANSFER_CERT
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model Admission {
+  id                Int             @id @default(autoincrement())
+  applicantUserId   Int             @map("applicant_user_id")
+  courseId          Int             @map("course_id")
+  academicYearId    Int             @map("academic_year_id")
+  status            AdmissionStatus @default(DRAFT)
+  fullName          String?         @map("full_name")
+  dob               DateTime?       @db.Date
+  gender            String?
+  phone             String?
+  email             String?
+  address           String?
+  category          String?
+  guardianName      String?         @map("guardian_name")
+  guardianPhone     String?         @map("guardian_phone")
+  lastQualification String?         @map("last_qualification")
+  lastBoard         String?         @map("last_board")
+  lastYear          Int?            @map("last_year")
+  lastPercentage    Decimal?        @map("last_percentage") @db.Decimal(5, 2)
+  submittedAt       DateTime?       @map("submitted_at")
+  reviewedBy        Int?            @map("reviewed_by")
+  reviewedAt        DateTime?       @map("reviewed_at")
+  decisionReason    String?         @map("decision_reason")
+  studentId         Int?            @unique @map("student_id")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  documents     AdmissionDocument[]
+  statusHistory AdmissionStatusHistory[]
+
+  @@unique([applicantUserId, courseId, academicYearId])
+  @@index([status])
+  @@map("admissions")
+}
+
+model AdmissionDocument {
+  id                 Int                @id @default(autoincrement())
+  admissionId        Int                @map("admission_id")
+  docType            DocType            @map("doc_type")
+  filePath           String             @map("file_path")
+  originalName       String             @map("original_name")
+  mimeType           String             @map("mime_type")
+  sizeBytes          Int                @map("size_bytes")
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  remark             String?
+  verifiedBy         Int?               @map("verified_by")
+  verifiedAt         DateTime?          @map("verified_at")
+  uploadedAt         DateTime           @default(now()) @map("uploaded_at")
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Restrict)
+
+  @@unique([admissionId, docType])
+  @@map("admission_documents")
+}
+
+model AdmissionStatusHistory {
+  id          Int              @id @default(autoincrement())
+  admissionId Int              @map("admission_id")
+  fromStatus  AdmissionStatus? @map("from_status")
+  toStatus    AdmissionStatus  @map("to_status")
+  changedBy   Int              @map("changed_by")
+  remark      String?
+  changedAt   DateTime         @default(now()) @map("changed_at")
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Restrict)
+
+  @@map("admission_status_history")
+}

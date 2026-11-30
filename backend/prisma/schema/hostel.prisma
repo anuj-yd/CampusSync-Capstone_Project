@@ -1,0 +1,172 @@
+// Hostel Module Schema (Owner: Hostel Developer)
+// TODO (DB Lead): Wire cross-file relations to Student, User, AcademicYear.
+// TODO (DB Lead): Add raw SQL partial unique indexes for active student/bed allocations and pending requests.
+
+enum HostelGender {
+  MALE
+  FEMALE
+}
+
+enum HostelRoomStatus {
+  ACTIVE
+  MAINTENANCE
+  CLOSED
+}
+
+enum HostelBedStatus {
+  AVAILABLE
+  OCCUPIED
+  BLOCKED
+}
+
+enum HostelRequestStatus {
+  PENDING
+  ALLOCATED
+  REJECTED
+  CANCELLED
+}
+
+enum HostelAllocationStatus {
+  ACTIVE
+  VACATED
+  TRANSFERRED
+}
+
+enum HostelFineStatus {
+  IMPOSED
+  CANCELLED
+}
+
+model HostelBlock {
+  id           Int          @id @default(autoincrement())
+  code         String       @unique
+  name         String
+  genderType   HostelGender @map("gender_type")
+  wardenUserId Int?         @map("warden_user_id")
+  active       Boolean      @default(true)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  rooms HostelRoom[]
+
+  @@map("hostel_blocks")
+}
+
+model HostelRoomType {
+  id               Int      @id @default(autoincrement())
+  code             String   @unique
+  name             String
+  capacity         Int
+  annualRent       Decimal  @map("annual_rent") @db.Decimal(12, 2)
+  annualMessCharge Decimal  @map("annual_mess_charge") @db.Decimal(12, 2)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  rooms HostelRoom[]
+
+  @@map("hostel_room_types")
+}
+
+model HostelRoom {
+  id         Int              @id @default(autoincrement())
+  blockId    Int              @map("block_id")
+  roomNo     String           @map("room_no")
+  floor      Int
+  roomTypeId Int              @map("room_type_id")
+  status     HostelRoomStatus @default(ACTIVE)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  block    HostelBlock    @relation(fields: [blockId], references: [id], onDelete: Restrict)
+  roomType HostelRoomType @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+  beds     HostelBed[]
+
+  @@unique([blockId, roomNo])
+  @@map("hostel_rooms")
+}
+
+model HostelBed {
+  id          Int             @id @default(autoincrement())
+  roomId      Int             @map("room_id")
+  bedNo       Int             @map("bed_no")
+  status      HostelBedStatus @default(AVAILABLE)
+  blockReason String?         @map("block_reason")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  room        HostelRoom         @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  allocations HostelAllocation[]
+
+  @@unique([roomId, bedNo])
+  @@map("hostel_beds")
+}
+
+model HostelRequest {
+  id                  Int                 @id @default(autoincrement())
+  studentId           Int                 @map("student_id")
+  academicYearId      Int                 @map("academic_year_id")
+  preferredRoomTypeId Int?                @map("preferred_room_type_id")
+  preferredBlockId    Int?                @map("preferred_block_id")
+  remark              String?
+  status              HostelRequestStatus @default(PENDING)
+  decidedBy           Int?                @map("decided_by")
+  decisionReason      String?             @map("decision_reason")
+  decidedAt           DateTime?           @map("decided_at")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([studentId, academicYearId])
+  @@map("hostel_requests")
+}
+
+model HostelAllocation {
+  id                   Int                    @id @default(autoincrement())
+  studentId            Int                    @map("student_id")
+  bedId                Int                    @map("bed_id")
+  academicYearId       Int                    @map("academic_year_id")
+  status               HostelAllocationStatus @default(ACTIVE)
+  allocatedOn          DateTime               @map("allocated_on") @db.Date
+  allocatedBy          Int                    @map("allocated_by")
+  requestId            Int?                   @map("request_id")
+  previousAllocationId Int?                   @map("previous_allocation_id")
+  feeRefId             Int?                   @map("fee_ref_id")
+  vacatedOn            DateTime?              @map("vacated_on") @db.Date
+  vacatedBy            Int?                   @map("vacated_by")
+  vacateReason         String?                @map("vacate_reason")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  bed HostelBed @relation(fields: [bedId], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@index([studentId])
+  @@map("hostel_allocations")
+}
+
+model HostelFine {
+  id           Int              @id @default(autoincrement())
+  studentId    Int              @map("student_id")
+  allocationId Int?             @map("allocation_id")
+  amount       Decimal          @db.Decimal(12, 2)
+  reason       String
+  imposedBy    Int              @map("imposed_by")
+  imposedOn    DateTime         @map("imposed_on") @db.Date
+  status       HostelFineStatus @default(IMPOSED)
+  cancelledBy  Int?             @map("cancelled_by")
+  cancelReason String?          @map("cancel_reason")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  @@map("hostel_fines")
+}
+
+model HostelSetting {
+  key         String   @id
+  value       String
+  description String
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("hostel_settings")
+}

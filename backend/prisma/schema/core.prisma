@@ -1,0 +1,204 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["prismaSchemaFolder"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ADMISSION_OFFICER
+  ACCOUNTANT
+  WARDEN
+  EXAM_CELL
+  LIBRARIAN
+  STUDENT
+}
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+  GRADUATED
+  DROPPED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
+
+model User {
+  id          Int      @id @default(autoincrement())
+  clerkUserId String   @unique @map("clerk_user_id")
+  email       String   @unique
+  name        String
+  role        Role     @default(STUDENT)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  student   Student?
+  auditLogs AuditLog[]
+
+  // TODO (DB Lead): Add reverse relations for admissions, fees, hostel, library, exams.
+
+  @@map("users")
+}
+
+model Department {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  courses Course[]
+
+  @@map("departments")
+}
+
+model Course {
+  id            Int      @id @default(autoincrement())
+  departmentId  Int      @map("department_id")
+  code          String   @unique
+  name          String
+  durationYears Int      @map("duration_years")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  department     Department          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  students       Student[]
+  courseSubjects CourseSubject[]
+  enrollments    StudentEnrollment[]
+
+  // TODO (DB Lead): Add reverse relations for admissions, fee_structures, exams.
+
+  @@map("courses")
+}
+
+model Subject {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  courseSubjects CourseSubject[]
+
+  @@map("subjects")
+}
+
+model CourseSubject {
+  id          Int @id @default(autoincrement())
+  courseId    Int @map("course_id")
+  subjectId   Int @map("subject_id")
+  termOrdinal Int @map("term_ordinal")
+
+  course  Course  @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([courseId, termOrdinal, subjectId])
+  @@map("course_subjects")
+}
+
+model AcademicYear {
+  id        Int      @id @default(autoincrement())
+  label     String   @unique
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  active    Boolean  @default(true)
+
+  terms AcademicTerm[]
+
+  @@map("academic_years")
+}
+
+model AcademicTerm {
+  id             Int      @id @default(autoincrement())
+  academicYearId Int      @map("academic_year_id")
+  ordinal        Int
+  startDate      DateTime @map("start_date") @db.Date
+  endDate        DateTime @map("end_date") @db.Date
+  active         Boolean  @default(true)
+
+  academicYear AcademicYear        @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  enrollments  StudentEnrollment[]
+
+  @@unique([academicYearId, ordinal])
+  @@map("academic_terms")
+}
+
+model Student {
+  id            Int           @id @default(autoincrement())
+  studentNo     String        @unique @map("student_no")
+  userId        Int?          @unique @map("user_id")
+  courseId      Int           @map("course_id")
+  name          String
+  email         String
+  phone         String
+  dob           DateTime      @db.Date
+  gender        String
+  address       String
+  category      String        @default("GENERAL")
+  guardianName  String        @map("guardian_name")
+  guardianPhone String        @map("guardian_phone")
+  photoPath     String?       @map("photo_path")
+  status        StudentStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  user        User?               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  course      Course              @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  enrollments StudentEnrollment[]
+
+  // TODO (DB Lead): Add reverse relations for admissions, fee_demands, payments, hostel, library, exams.
+
+  @@map("students")
+}
+
+model StudentEnrollment {
+  id        Int              @id @default(autoincrement())
+  studentId Int              @map("student_id")
+  termId    Int              @map("term_id")
+  courseId  Int              @map("course_id")
+  status    EnrollmentStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  student Student      @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  term    AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
+  course  Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([studentId, termId])
+  @@map("student_enrollments")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  action    String
+  entity    String
+  entityId  String   @map("entity_id")
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
+
+model IdSequence {
+  key   String @id
+  value Int    @default(0)
+
+  @@map("id_sequences")
+}

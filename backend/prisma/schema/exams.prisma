@@ -1,0 +1,143 @@
+// Exams Module Schema (Owner: Exams Developer)
+// TODO (DB Lead): Wire cross-file relations to Course, AcademicYear, AcademicTerm, Subject, Student, User.
+
+enum ExamType {
+  MIDTERM
+  ENDTERM
+  SUPPLEMENTARY
+}
+
+enum ExamStatus {
+  DRAFT
+  SCHEDULED
+  MARKS_ENTRY
+  PROCESSED
+  PUBLISHED
+  CANCELLED
+}
+
+enum HallTicketStatus {
+  VALID
+  REVOKED
+}
+
+enum ResultStatus {
+  PASS
+  FAIL
+  ABSENT
+  WITHHELD
+}
+
+model Exam {
+  id              Int        @id @default(autoincrement())
+  name            String
+  courseId        Int        @map("course_id")
+  academicYearId  Int        @map("academic_year_id")
+  termId          Int        @map("term_id")
+  examType        ExamType   @map("exam_type")
+  status          ExamStatus @default(DRAFT)
+  scheduleVersion Int        @default(1) @map("schedule_version")
+  createdBy       Int        @map("created_by")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  schedules         ExamSchedule[]
+  eligibilityChecks ExamEligibilityCheck[]
+  hallTickets       HallTicket[]
+  marks             ExamMark[]
+  results           ExamResult[]
+
+  @@index([courseId, academicYearId, status])
+  @@map("exams")
+}
+
+model ExamSchedule {
+  id              Int      @id @default(autoincrement())
+  examId          Int      @map("exam_id")
+  subjectId       Int      @map("subject_id")
+  venueId         Int      @map("venue_id")
+  startAt         DateTime @map("start_at")
+  endAt           DateTime @map("end_at")
+  scheduleVersion Int      @default(1) @map("schedule_version")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  exam  Exam       @relation(fields: [examId], references: [id], onDelete: Restrict)
+  marks ExamMark[]
+
+  @@index([examId, startAt])
+  @@map("exam_schedules")
+}
+
+model ExamEligibilityCheck {
+  id        Int      @id @default(autoincrement())
+  examId    Int      @map("exam_id")
+  studentId Int      @map("student_id")
+  eligible  Boolean
+  reason    String?
+  checkedAt DateTime @default(now()) @map("checked_at")
+  checkedBy Int?     @map("checked_by")
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Restrict)
+
+  @@unique([examId, studentId])
+  @@map("exam_eligibility_checks")
+}
+
+model HallTicket {
+  id              Int              @id @default(autoincrement())
+  examId          Int              @map("exam_id")
+  studentId       Int              @map("student_id")
+  ticketNumber    String           @unique @map("ticket_number")
+  scheduleVersion Int              @map("schedule_version")
+  filePath        String?          @map("file_path")
+  issuedAt        DateTime         @default(now()) @map("issued_at")
+  status          HallTicketStatus @default(VALID)
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Restrict)
+
+  @@unique([examId, studentId, scheduleVersion])
+  @@map("hall_tickets")
+}
+
+model ExamMark {
+  id            Int      @id @default(autoincrement())
+  examId        Int      @map("exam_id")
+  scheduleId    Int      @map("schedule_id")
+  subjectId     Int      @map("subject_id")
+  studentId     Int      @map("student_id")
+  attemptNo     Int      @default(1) @map("attempt_no")
+  marksObtained Decimal? @map("marks_obtained") @db.Decimal(6, 2)
+  isAbsent      Boolean  @default(false) @map("is_absent")
+  marksVersion  Int      @default(1) @map("marks_version")
+  enteredBy     Int      @map("entered_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  exam     Exam         @relation(fields: [examId], references: [id], onDelete: Restrict)
+  schedule ExamSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+
+  @@unique([examId, studentId, subjectId, attemptNo])
+  @@map("exam_marks")
+}
+
+model ExamResult {
+  id            Int          @id @default(autoincrement())
+  examId        Int          @map("exam_id")
+  studentId     Int          @map("student_id")
+  attemptNo     Int          @default(1) @map("attempt_no")
+  resultVersion Int          @default(1) @map("result_version")
+  totalMarks    Decimal?     @map("total_marks") @db.Decimal(8, 2)
+  percentage    Decimal?     @db.Decimal(5, 2)
+  grade         String?
+  resultStatus  ResultStatus @map("result_status")
+  publishedAt   DateTime?    @map("published_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Restrict)
+
+  @@unique([examId, studentId, attemptNo, resultVersion])
+  @@index([studentId, examId, publishedAt])
+  @@map("exam_results")
+}
