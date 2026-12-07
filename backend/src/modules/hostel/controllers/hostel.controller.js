@@ -2,9 +2,7 @@ import { sendSuccess } from '../../../common/responses/apiResponse.js';
 import { hostelService as defaultHostelService } from '../services/hostel.service.js';
 
 function asyncHandler(fn) {
-  return (req, res, next) => {
-    Promise.resolve(fn(req, res, next)).catch(next);
-  };
+  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 }
 
 export function createHostelController(service = defaultHostelService) {

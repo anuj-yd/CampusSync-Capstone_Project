@@ -1,10 +1,33 @@
-import { coreService as defaultCoreService } from '../../core/index.js';
-import { feesService as defaultFeesService } from '../../fees/index.js';
 import { hostelRepository as defaultHostelRepository } from '../repositories/hostel.repository.js';
 import { createInventoryService } from './inventory.service.js';
 import { createRequestService } from './request.service.js';
 import { createAllocationService } from './allocation.service.js';
 import { createFinesService } from './fines.service.js';
+
+function createLazyPublicService(loader, exportName) {
+  let cached = null;
+  return new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (typeof prop === 'symbol' || prop === 'then') return undefined;
+        return async (...args) => {
+          if (!cached) {
+            const mod = await loader();
+            cached = mod[exportName];
+          }
+          if (typeof cached?.[prop] !== 'function') {
+            throw new Error(`${exportName}.${String(prop)} is not available`);
+          }
+          return cached[prop](...args);
+        };
+      },
+    }
+  );
+}
+
+const defaultCoreService = createLazyPublicService(() => import('../../core/index.js'), 'coreService');
+const defaultFeesService = createLazyPublicService(() => import('../../fees/index.js'), 'feesService');
 
 export function createHostelService({
   repository = defaultHostelRepository,
