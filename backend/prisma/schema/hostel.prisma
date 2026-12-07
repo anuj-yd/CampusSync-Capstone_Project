@@ -1,6 +1,13 @@
-// Hostel Module Schema (Owner: Hostel Developer)
-// TODO (DB Lead): Wire cross-file relations to Student, User, AcademicYear.
-// TODO (DB Lead): Add raw SQL partial unique indexes for active student/bed allocations and pending requests.
+// Hostel Module Schema (Owner: Hostel Developer — Sameer Srivastava)
+// Controlling Specification: docs/reference/03_Hostel_Revised.pdf (Revision 0.3)
+// TODO (DB Lead): Wire cross-file reverse relations to Student, User, AcademicYear in core.prisma.
+// TODO (DB Lead): Apply raw SQL partial unique indexes in the coordinated migration:
+//   1. CREATE UNIQUE INDEX uq_hostel_allocations_active_student
+//        ON hostel_allocations (student_id) WHERE status = 'ACTIVE';
+//   2. CREATE UNIQUE INDEX uq_hostel_allocations_active_bed
+//        ON hostel_allocations (bed_id) WHERE status = 'ACTIVE';
+//   3. CREATE UNIQUE INDEX uq_hostel_requests_pending_student_year_kind
+//        ON hostel_requests (student_id, academic_year_id, kind) WHERE status = 'PENDING';
 
 enum HostelGender {
   MALE
@@ -19,9 +26,16 @@ enum HostelBedStatus {
   BLOCKED
 }
 
+enum HostelRequestKind {
+  ALLOCATION
+  CHANGE_ROOM
+  VACATE
+}
+
 enum HostelRequestStatus {
   PENDING
   ALLOCATED
+  APPROVED
   REJECTED
   CANCELLED
 }
@@ -47,8 +61,10 @@ model HostelBlock {
   createdAt    DateTime     @default(now()) @map("created_at")
   updatedAt    DateTime     @updatedAt @map("updated_at")
 
-  rooms HostelRoom[]
+  rooms             HostelRoom[]
+  preferredRequests HostelRequest[]
 
+  @@index([genderType, active])
   @@map("hostel_blocks")
 }
 
@@ -63,8 +79,10 @@ model HostelRoomType {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
-  rooms HostelRoom[]
+  rooms             HostelRoom[]
+  preferredRequests HostelRequest[]
 
+  @@index([active])
   @@map("hostel_room_types")
 }
 
@@ -83,6 +101,8 @@ model HostelRoom {
   beds     HostelBed[]
 
   @@unique([blockId, roomNo])
+  @@index([blockId, status])
+  @@index([roomTypeId])
   @@map("hostel_rooms")
 }
 
@@ -99,6 +119,8 @@ model HostelBed {
   allocations HostelAllocation[]
 
   @@unique([roomId, bedNo])
+  @@index([roomId, status])
+  @@index([status])
   @@map("hostel_beds")
 }
 
@@ -106,6 +128,9 @@ model HostelRequest {
   id                  Int                 @id @default(autoincrement())
   studentId           Int                 @map("student_id")
   academicYearId      Int                 @map("academic_year_id")
+  kind                HostelRequestKind   @default(ALLOCATION)
+  allocationId        Int?                @map("allocation_id")
+  newAllocationId     Int?                @map("new_allocation_id")
   preferredRoomTypeId Int?                @map("preferred_room_type_id")
   preferredBlockId    Int?                @map("preferred_block_id")
   remark              String?
@@ -116,8 +141,14 @@ model HostelRequest {
   createdAt           DateTime            @default(now()) @map("created_at")
   updatedAt           DateTime            @updatedAt @map("updated_at")
 
-  @@index([status])
+  preferredRoomType HostelRoomType?   @relation(fields: [preferredRoomTypeId], references: [id], onDelete: Restrict)
+  preferredBlock    HostelBlock?      @relation(fields: [preferredBlockId], references: [id], onDelete: Restrict)
+  allocation        HostelAllocation? @relation("HostelRequestSourceAllocation", fields: [allocationId], references: [id], onDelete: Restrict)
+  newAllocation     HostelAllocation? @relation("HostelRequestResultAllocation", fields: [newAllocationId], references: [id], onDelete: Restrict)
+
+  @@index([status, kind])
   @@index([studentId, academicYearId])
+  @@index([allocationId])
   @@map("hostel_requests")
 }
 
@@ -132,16 +163,25 @@ model HostelAllocation {
   requestId            Int?                   @map("request_id")
   previousAllocationId Int?                   @map("previous_allocation_id")
   feeRefId             Int?                   @map("fee_ref_id")
+  annualRentSnapshot   Decimal?               @map("annual_rent_snapshot") @db.Decimal(12, 2)
+  annualMessSnapshot   Decimal?               @map("annual_mess_snapshot") @db.Decimal(12, 2)
   vacatedOn            DateTime?              @map("vacated_on") @db.Date
   vacatedBy            Int?                   @map("vacated_by")
   vacateReason         String?                @map("vacate_reason")
   createdAt            DateTime               @default(now()) @map("created_at")
   updatedAt            DateTime               @updatedAt @map("updated_at")
 
-  bed HostelBed @relation(fields: [bedId], references: [id], onDelete: Restrict)
+  bed                HostelBed          @relation(fields: [bedId], references: [id], onDelete: Restrict)
+  previousAllocation HostelAllocation?  @relation("HostelAllocationTransfer", fields: [previousAllocationId], references: [id], onDelete: Restrict)
+  nextAllocations    HostelAllocation[] @relation("HostelAllocationTransfer")
+  changeRequests     HostelRequest[]    @relation("HostelRequestSourceAllocation")
+  resultingRequests  HostelRequest[]    @relation("HostelRequestResultAllocation")
+  fines              HostelFine[]
 
   @@index([status])
-  @@index([studentId])
+  @@index([studentId, status])
+  @@index([bedId, status])
+  @@index([feeRefId])
   @@map("hostel_allocations")
 }
 
@@ -153,12 +193,18 @@ model HostelFine {
   reason       String
   imposedBy    Int              @map("imposed_by")
   imposedOn    DateTime         @map("imposed_on") @db.Date
+  dueDate      DateTime?        @map("due_date") @db.Date
+  demandId     Int?             @map("demand_id")
   status       HostelFineStatus @default(IMPOSED)
   cancelledBy  Int?             @map("cancelled_by")
   cancelReason String?          @map("cancel_reason")
   createdAt    DateTime         @default(now()) @map("created_at")
   updatedAt    DateTime         @updatedAt @map("updated_at")
 
+  allocation HostelAllocation? @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+
+  @@index([studentId, status])
+  @@index([allocationId])
   @@map("hostel_fines")
 }
 
