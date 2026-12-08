@@ -1,5 +1,5 @@
 // Exams Module Schema (Owner: Exams Developer)
-// TODO (DB Lead): Wire cross-file relations to Course, AcademicYear, AcademicTerm, Subject, Student, User.
+// Cross-module relations required by the student published-results flow.
 
 enum ExamType {
   MIDTERM
@@ -46,6 +46,10 @@ model Exam {
   hallTickets       HallTicket[]
   marks             ExamMark[]
   results           ExamResult[]
+  course            Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  academicYear      AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  term              AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
+  createdByUser     User         @relation(fields: [createdBy], references: [id], onDelete: Restrict)
 
   @@index([courseId, academicYearId, status])
   @@map("exams")
@@ -63,6 +67,7 @@ model ExamSchedule {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   exam  Exam       @relation(fields: [examId], references: [id], onDelete: Restrict)
+  subject Subject  @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   marks ExamMark[]
 
   @@index([examId, startAt])
@@ -116,6 +121,7 @@ model ExamMark {
 
   exam     Exam         @relation(fields: [examId], references: [id], onDelete: Restrict)
   schedule ExamSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  student  Student      @relation(fields: [studentId], references: [id], onDelete: Restrict)
 
   @@unique([examId, studentId, subjectId, attemptNo])
   @@map("exam_marks")
@@ -136,6 +142,7 @@ model ExamResult {
   updatedAt     DateTime     @updatedAt @map("updated_at")
 
   exam Exam @relation(fields: [examId], references: [id], onDelete: Restrict)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
 
   @@unique([examId, studentId, attemptNo, resultVersion])
   @@index([studentId, examId, publishedAt])

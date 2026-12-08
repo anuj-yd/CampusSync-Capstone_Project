@@ -1,9 +1,20 @@
+import { getPrismaClient } from '../../../infrastructure/database/prisma.js';
+
 export const coreService = {
   async getStudent(_id, _tx) {
     throw new Error('core.getStudent not implemented in Phase 1 skeleton');
   },
-  async getStudentByUserId(_userId, _tx) {
-    throw new Error('core.getStudentByUserId not implemented in Phase 1 skeleton');
+  async getStudentByUserId(userId, tx) {
+    const db = tx || getPrismaClient();
+    return db.student.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        name: true,
+        studentNo: true,
+        course: { select: { code: true, name: true } },
+      },
+    });
   },
   async searchStudents(_filters) {
     throw new Error('core.searchStudents not implemented in Phase 1 skeleton');

@@ -1,0 +1,164 @@
+.exam-results {
+  max-width: 1000px;
+  margin: 0 auto;
+  color: #172033;
+}
+
+.exam-results h1,
+.exam-results h2,
+.report-card h1 {
+  margin: 0;
+}
+
+.exam-results__header {
+  margin-bottom: 24px;
+}
+
+.exam-results__header p,
+.exam-results__card-heading p,
+.report-card__header p {
+  color: #64748b;
+}
+
+.exam-results__eyebrow {
+  margin: 0 0 8px;
+  color: #2563eb;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.exam-results__list {
+  display: grid;
+  gap: 16px;
+}
+
+.exam-results__card,
+.report-card,
+.exam-results__message {
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+
+.exam-results__card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.exam-results__card-heading h2 {
+  font-size: 1.15rem;
+}
+
+.exam-results__status {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.exam-results__summary,
+.report-card__student,
+.report-card__totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.exam-results__summary div,
+.report-card__student div,
+.report-card__totals div {
+  display: grid;
+  gap: 4px;
+}
+
+.exam-results__summary dt,
+.report-card dt {
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.exam-results__summary dd,
+.report-card dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.exam-results__link,
+.exam-results__back {
+  color: #1d4ed8;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.exam-results__link:hover,
+.exam-results__back:hover {
+  text-decoration: underline;
+}
+
+.exam-results__message button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #1d4ed8;
+  color: white;
+  cursor: pointer;
+}
+
+.report-card {
+  margin-top: 16px;
+}
+
+.report-card__header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.report-card__table-wrap {
+  overflow-x: auto;
+}
+
+.report-card__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.report-card__table th,
+.report-card__table td {
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.report-card__table th {
+  background: #f8fafc;
+  font-size: 0.85rem;
+}
+
+.report-card__table td span {
+  color: #64748b;
+}
+
+.report-card__totals {
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+@media (max-width: 600px) {
+  .exam-results__card,
+  .report-card {
+    padding: 16px;
+  }
+
+  .exam-results__card-heading {
+    flex-direction: column;
+  }
+}
