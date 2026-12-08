@@ -27,6 +27,67 @@ routes, screens, and business logic are not implemented yet.
 rules are not enforced by the current application. In particular, student
 visibility is determined by `ExamResult.publishedAt`, not by `Exam.status`.
 
+## Remaining work / roadmap
+
+The following items are planned work, not implemented features. Suggested API
+names below are illustrative and must be agreed with the team before coding.
+
+### 1. Confirm eligibility rules and permissions
+
+- Confirm the attendance minimum and the date range/term used for the check.
+  A 75% threshold was discussed as a possible value, not approved policy.
+- Decide what “fee cleared” means (for example, exam fee only or all overdue
+  installments), the check date, and how disputes or waivers are handled.
+- Confirm which enrollment statuses are eligible and how approved leave,
+  attendance corrections, transfers, and late admissions affect a decision.
+- The current `Role` enum includes `ADMIN`, `EXAM_CELL`, and `STUDENT` (among
+  other system roles), but no separate `TEACHER`, `PRINCIPAL`, or `PARENT`
+  role. Agree the permission mapping before adding endpoints; do not assume a
+  role that the schema does not define.
+
+### 2. Implement eligibility checks
+
+- Use the approved exam roster and academic period to calculate each student's
+  attendance using the Attendance module's public contract.
+- If fee clearance is approved as a rule, ask the Fees module's public service
+  for the student's status; do not read another module's internal repository.
+- Persist a per-exam, per-student decision with its reason, check time,
+  checker, and enough input/policy information to explain or reproduce it.
+- Define when checks run again after an attendance or fee correction, and how
+  an authorized staff member records an override and its reason.
+- Add staff endpoints/UI to run and review checks, plus an authenticated
+  student endpoint/UI that exposes only that student's status and reason.
+
+### 3. Add hall-ticket lifecycle
+
+- Issue a ticket only for a student who passes the approved eligibility policy.
+- Tie each ticket to the exam's schedule version; define revoke/reissue rules
+  when the timetable changes.
+- Store documents in private storage and authorize every download.
+- Add staff issue/revoke actions and a student-facing ticket view/download.
+
+### 4. Complete exam operations and results
+
+- Add staff APIs/screens for creating exams, configuring subjects and
+  schedules, and enforcing valid status transitions.
+- Add assigned-staff marks entry, absent handling, maximum/pass-mark
+  validation, bulk entry, submission, and audited corrections.
+- Implement result calculation, approval, and publication as a controlled,
+  auditable workflow. Define grading and result-version rules before exposing
+  the result to students.
+- Add notifications for schedule, eligibility/hall-ticket status, and result
+  publication where approved by the team.
+
+### 5. Integrate and verify
+
+- Get DB Lead approval for cross-module relations, migrations, and any new
+  eligibility or ticket fields before changing the shared database.
+- Add tests for role/ownership checks, attendance threshold boundaries, fee
+  status rules, rechecks, overrides, timetable-version changes, and unpublished
+  result privacy.
+- Verify staff and student/parent screens against the agreed permission
+  matrix. Parent access requires an approved parent-role/link contract.
+
 ## Intended end-to-end dataflow
 
 The following describes the planned lifecycle. Steps 1–6 need staff APIs,
