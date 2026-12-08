@@ -1,0 +1,154 @@
+CampusSync Exams Module - Dataflow
+==================================
+
+Scope
+-----
+This file describes the Exams module in CampusSync-Capstone_Project.
+It separates the student published-results flow that is implemented from
+staff and eligibility workflows that are still planned.
+
+
+1. CURRENTLY IMPLEMENTED: STUDENT RESULTS
+-----------------------------------------
+
+Student browser
+    |
+    | Sign in with Clerk; frontend obtains a bearer token
+    v
+GET /api/exams/results
+    |
+    v
+Exams router
+    1. Verifies the Clerk token using the configured Clerk secret.
+    2. Resolves the local User by clerkUserId.
+    3. Rejects inactive users and requires the local STUDENT role.
+    4. Does not accept a studentId from the browser.
+    |
+    v
+Core service
+    Resolves Student by the authenticated local User.id.
+    |
+    v
+Exams repository
+    Finds ExamResult rows for that Student where publishedAt is not null.
+    Returns the latest published version per exam attempt.
+    Includes exam, course, term, and academic year summary.
+    |
+    v
+Student results page
+    Shows published results and links each result to its report card.
+
+
+When the student opens one result:
+
+Student browser
+    |
+    | GET /api/exams/results/:resultId with the Clerk bearer token
+    v
+Exams router and Core service
+    Repeat authentication, active-user, STUDENT-role, and Student-profile checks.
+    |
+    v
+Exams repository
+    Finds a result only when all are true:
+        result ID matches the URL
+        studentId matches the authenticated Student
+        publishedAt is not null
+
+    Then loads marks using the same:
+        examId + studentId + attemptNo
+    |
+    v
+Report card page
+    Shows exam/student summary, subject marks, absence status, total,
+    percentage, grade, result status, and publication date.
+
+Security outcomes:
+    - A student cannot request another student's result by changing a student ID.
+    - An unpublished result is not returned by the detail endpoint.
+    - Missing or inactive accounts and non-STUDENT roles are rejected.
+    - The API returns 404 when the result is not published for that student.
+
+Publication rule:
+    Student visibility is based on ExamResult.publishedAt being set.
+    Exam.status alone does not publish a result in this implementation.
+
+
+2. PLANNED EXAM LIFECYCLE - NOT YET IMPLEMENTED
+------------------------------------------------
+
+Authorized exam staff
+    |
+    +--> Create exam (course, academic year, term, exam type)
+    |
+    +--> Add subjects, venues, dates/times, and schedule version
+    |
+    +--> Run eligibility after the institution's rules are approved
+    |       Inputs may include active enrollment, attendance, and fee status.
+    |       Save one decision per exam/student with reason, time, checker,
+    |       and the policy/input snapshot needed to explain the decision.
+    |
+    +--> Issue hall ticket only to eligible students
+    |       Tie it to the schedule version.
+    |       Revoke or reissue if the schedule changes.
+    |
+    +--> Assigned staff enter marks or absence per subject/student/attempt
+    |
+    +--> Process totals, percentage, grade, and result status
+    |
+    +--> Submit, approve, and publish a result version
+            Set publishedAt only as part of the approved publish workflow.
+            Notify students if that behavior is approved.
+                    |
+                    v
+            Implemented student results flow above
+
+The Prisma schema contains models/fields for exams, schedules, eligibility
+checks, hall tickets, marks, and results. Schema support does not mean the
+staff APIs, screens, rules, or lifecycle are already working.
+
+
+3. RULES AND ROLE DECISIONS REQUIRED BEFORE BUILDING ELIGIBILITY
+---------------------------------------------------------------
+
+- Confirm the attendance minimum and the exact attendance period.
+- A 75 percent threshold has only been discussed as an example; it is not
+  approved policy and must not be hardcoded without confirmation.
+- Define fee clearance precisely: exam fee only or other dues, the check date,
+  waivers, disputes, and partial payments.
+- Define which enrollment statuses qualify and how approved leave, transfers,
+  late admissions, and attendance corrections affect a result.
+- Use approved public services from Attendance and Fees; do not read their
+  internal repositories directly.
+- Define who may run a check, review it, and override a result, and require an
+  audit reason for overrides.
+
+The current Role enum includes ADMIN, EXAM_CELL, and STUDENT (among other
+system roles). It has no separate TEACHER, PRINCIPAL, or PARENT role. The
+permission mapping for future staff workflows must be agreed with the project
+leads before implementation. The currently implemented result API is
+STUDENT-only.
+
+
+4. DATABASE AND DEPLOYMENT DEPENDENCIES
+---------------------------------------
+
+- Cross-module Prisma relations require DB Lead review and a migration.
+- Do not run migrations, resets, or seeds without DB Lead approval.
+- Runtime use requires Clerk configuration, a database with the approved
+  schema, an active local User with STUDENT role, and a linked Student profile.
+- The current schema has no per-subject maximum/pass-mark fields in this
+  repository's report-card contract; do not invent those values in the UI.
+
+
+5. MAIN CODE LOCATIONS
+----------------------
+
+Backend routes:       backend/src/modules/exams/routes/exams.routes.js
+Backend controller:   backend/src/modules/exams/controllers/exams.controller.js
+Backend service:      backend/src/modules/exams/services/exams.service.js
+Backend repository:   backend/src/modules/exams/repositories/exams.repository.js
+Exam schema:          backend/prisma/schema/exams.prisma
+Core schema:          backend/prisma/schema/core.prisma
+Student results UI:   frontend/src/features/exams/StudentResultsPage.jsx
+Report card UI:       frontend/src/features/exams/StudentReportCardPage.jsx
