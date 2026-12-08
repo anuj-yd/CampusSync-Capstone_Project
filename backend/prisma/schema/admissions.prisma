@@ -1,5 +1,4 @@
 // Admissions Module Schema (Owner: Admissions Developer)
-// TODO (DB Lead): Wire cross-file relations to User, Course, AcademicYear, Student in core.prisma.
 
 enum AdmissionStatus {
   DRAFT
@@ -48,16 +47,23 @@ model Admission {
   submittedAt       DateTime?       @map("submitted_at")
   reviewedBy        Int?            @map("reviewed_by")
   reviewedAt        DateTime?       @map("reviewed_at")
+  approvedAt        DateTime?       @map("approved_at")
   decisionReason    String?         @map("decision_reason")
   studentId         Int?            @unique @map("student_id")
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
+  applicant User         @relation("AdmissionApplicant", fields: [applicantUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reviewer  User?        @relation("AdmissionReviewer", fields: [reviewedBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  course    Course       @relation("AdmissionCourse", fields: [courseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  academicYear AcademicYear @relation("AdmissionAcademicYear", fields: [academicYearId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  student   Student?     @relation("AdmissionStudent", fields: [studentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   documents     AdmissionDocument[]
   statusHistory AdmissionStatusHistory[]
 
   @@unique([applicantUserId, courseId, academicYearId])
   @@index([status])
+  @@index([courseId, academicYearId, createdAt, id])
   @@map("admissions")
 }
 
@@ -74,8 +80,11 @@ model AdmissionDocument {
   verifiedBy         Int?               @map("verified_by")
   verifiedAt         DateTime?          @map("verified_at")
   uploadedAt         DateTime           @default(now()) @map("uploaded_at")
+  updatedAt          DateTime           @default(now()) @updatedAt @map("updated_at")
 
   admission Admission @relation(fields: [admissionId], references: [id], onDelete: Restrict)
+
+  verifier User? @relation("AdmissionDocumentVerifier", fields: [verifiedBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([admissionId, docType])
   @@map("admission_documents")
@@ -92,5 +101,8 @@ model AdmissionStatusHistory {
 
   admission Admission @relation(fields: [admissionId], references: [id], onDelete: Restrict)
 
+  actor User @relation("AdmissionHistoryActor", fields: [changedBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([admissionId, changedAt, id])
   @@map("admission_status_history")
 }

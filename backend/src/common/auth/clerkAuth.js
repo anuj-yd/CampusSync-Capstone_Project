@@ -1,29 +1,26 @@
-import { forbidden, unauthorized } from '../errors/AppError.js';
+import { forbidden, serviceUnavailable, unauthorized } from '../errors/AppError.js';
+import { ROLES } from '../constants/roles.js';
+
+const knownRoles = new Set(Object.values(ROLES));
 
 /**
  * Clerk token verification middleware.
  * Fails closed if Clerk is not configured or token cannot be verified.
- * In Phase 1 skeleton, @clerk/express verifyToken/getAuth is wired once dependencies are installed.
  */
 export function verifyClerkSession(verifyFn) {
   return async (req, _res, next) => {
     try {
-      const authHeader = req.headers.authorization;
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      const token = /^Bearer ([A-Za-z0-9._~-]+)$/i.exec(req.headers.authorization ?? '')?.[1];
+      if (!token) {
         return next(unauthorized('Missing or malformed Authorization header'));
       }
 
-      const token = authHeader.slice('Bearer '.length).trim();
-      if (!token) {
-        return next(unauthorized('Empty bearer token'));
-      }
-
       if (typeof verifyFn !== 'function') {
-        return next(unauthorized('Authentication provider is not configured'));
+        return next(serviceUnavailable('Authentication provider is unavailable'));
       }
 
       const sessionClaims = await verifyFn(token);
-      if (!sessionClaims || !sessionClaims.sub) {
+      if (typeof sessionClaims?.sub !== 'string' || !sessionClaims.sub.trim()) {
         return next(unauthorized('Invalid Clerk session'));
       }
 
@@ -31,8 +28,8 @@ export function verifyClerkSession(verifyFn) {
         clerkUserId: sessionClaims.sub,
       };
       return next();
-    } catch {
-      return next(unauthorized('Session verification failed'));
+    } catch (error) {
+      return next(error);
     }
   };
 }
@@ -48,11 +45,11 @@ export function requireAuth(loadLocalUser) {
         return next(unauthorized('Authentication required'));
       }
       if (typeof loadLocalUser !== 'function') {
-        return next(unauthorized('User resolver is not configured'));
+        return next(serviceUnavailable('Identity resolver is unavailable'));
       }
 
       const localUser = await loadLocalUser(req.auth.clerkUserId);
-      if (!localUser || !localUser.active) {
+      if (!localUser?.active || !knownRoles.has(localUser.role)) {
         return next(forbidden('Account is inactive or not provisioned'));
       }
 
@@ -72,7 +69,7 @@ export function requireRole(...allowedRoles) {
     if (!req.user) {
       return next(unauthorized('Authentication required'));
     }
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!knownRoles.has(req.user.role) || !allowedRoles.includes(req.user.role)) {
       return next(forbidden('Insufficient role permissions'));
     }
     return next();
@@ -80,8 +77,7 @@ export function requireRole(...allowedRoles) {
 }
 
 /**
- * Resource ownership authorization placeholder.
- * Module controllers/services should pass an ownership resolver for non-staff routes.
+ * Resource ownership authorization via a route-specific resolver.
  */
 export function requireOwnership(isOwnerFn) {
   return async (req, _res, next) => {
@@ -93,7 +89,7 @@ export function requireOwnership(isOwnerFn) {
         return next(forbidden('Ownership check is not configured'));
       }
       const allowed = await isOwnerFn(req);
-      if (!allowed) {
+      if (allowed !== true) {
         return next(forbidden('You do not have access to this resource'));
       }
       return next();
@@ -101,4 +97,14 @@ export function requireOwnership(isOwnerFn) {
       return next(err);
     }
   };
+}
+
+export function requireEnrolledStudent(req, res, next) {
+  return requireRole(ROLES.STUDENT)(req, res, (error) => {
+    if (error) return next(error);
+    if (!Number.isInteger(req.user.student?.id) || req.user.student.id <= 0) {
+      return next(forbidden('An enrolled student account is required'));
+    }
+    return next();
+  });
 }

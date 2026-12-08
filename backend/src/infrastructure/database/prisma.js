@@ -14,3 +14,7 @@ export async function checkDatabaseHealth() {
   await prisma.$queryRaw`SELECT 1`;
   return true;
 }
+
+export async function disconnectPrismaClient() {
+  await prismaInstance?.$disconnect();
+}
