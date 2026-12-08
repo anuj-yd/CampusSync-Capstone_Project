@@ -10,7 +10,11 @@ export function validateRequest(schema, target = 'body') {
       const details = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
       return next(badRequest(details || 'Invalid request payload', 'VALIDATION_ERROR'));
     }
-    req[target] = result.data;
+    if (target === 'query') {
+      req.validatedQuery = result.data;
+    } else {
+      req[target] = result.data;
+    }
     return next();
   };
 }
