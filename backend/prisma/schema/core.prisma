@@ -43,8 +43,9 @@ model User {
 
   student   Student?
   auditLogs AuditLog[]
+  exams     Exam[]
 
-  // TODO (DB Lead): Add reverse relations for admissions, fees, hostel, library, exams.
+  // TODO (DB Lead): Add reverse relations for admissions, fees, hostel, and library.
 
   @@map("users")
 }
@@ -76,8 +77,9 @@ model Course {
   students       Student[]
   courseSubjects CourseSubject[]
   enrollments    StudentEnrollment[]
+  exams          Exam[]
 
-  // TODO (DB Lead): Add reverse relations for admissions, fee_structures, exams.
+  // TODO (DB Lead): Add reverse relations for admissions and fee_structures.
 
   @@map("courses")
 }
@@ -91,6 +93,7 @@ model Subject {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   courseSubjects CourseSubject[]
+  examSchedules  ExamSchedule[]
 
   @@map("subjects")
 }
@@ -116,6 +119,7 @@ model AcademicYear {
   active    Boolean  @default(true)
 
   terms AcademicTerm[]
+  exams Exam[]
 
   @@map("academic_years")
 }
@@ -130,6 +134,7 @@ model AcademicTerm {
 
   academicYear AcademicYear        @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
   enrollments  StudentEnrollment[]
+  exams        Exam[]
 
   @@unique([academicYearId, ordinal])
   @@map("academic_terms")
@@ -157,8 +162,10 @@ model Student {
   user        User?               @relation(fields: [userId], references: [id], onDelete: Restrict)
   course      Course              @relation(fields: [courseId], references: [id], onDelete: Restrict)
   enrollments StudentEnrollment[]
+  examMarks   ExamMark[]
+  examResults ExamResult[]
 
-  // TODO (DB Lead): Add reverse relations for admissions, fee_demands, payments, hostel, library, exams.
+  // TODO (DB Lead): Add reverse relations for admissions, fees, hostel, and library.
 
   @@map("students")
 }
