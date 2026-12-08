@@ -1,6 +1,9 @@
 import { Router } from 'express';
-import { hostelController } from '../controllers/hostel.controller.js';
+import { registerHostelRoutes } from './hostel.routeRegistry.js';
 
-export const hostelRouter = Router();
+export function createHostelRouter(options = {}) {
+  const router = Router();
+  return registerHostelRoutes(router, options);
+}
 
-hostelRouter.get('/health', hostelController.health);
+export const hostelRouter = createHostelRouter();

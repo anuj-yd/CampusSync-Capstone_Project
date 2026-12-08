@@ -1,2 +1,10 @@
-// Hostel feature placeholder
-export {};
+export { WardenHostelDashboard } from './pages/WardenHostelDashboard.jsx';
+export { StudentHostelPortal } from './pages/StudentHostelPortal.jsx';
+export { VacancySummaryBar } from './components/VacancySummaryBar.jsx';
+export { InventoryManager } from './components/InventoryManager.jsx';
+export { AllocationDesk } from './components/AllocationDesk.jsx';
+export { AllocationActionsModal } from './components/AllocationActionsModal.jsx';
+export { HostelFinesPanel } from './components/HostelFinesPanel.jsx';
+export { createHostelApi, HostelApiError } from './hostelApi.js';
+export { useHostelApi } from './useHostelApi.js';
+export * from './hostelConstants.js';
